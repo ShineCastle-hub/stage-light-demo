@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ko" class="demo">
+<head>
+<meta charset="utf-8">
+<!-- CSP: 'unsafe-eval'은 아이폰 HEIC 변환기(heic2any, emscripten)가 new Function을 써서 필요. 주입된 <script>·인라인 코드는 계속 차단 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'unsafe-eval' 'sha256-ho+rbLiQhZiyN+rPrpox1jSCQlx3uRR+uXFIvCTAFt4='; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co blob: data:; worker-src 'self' blob: https://cdn.jsdelivr.net; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="무대조명 데모">
+<meta name="theme-color" content="#0d0f13">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>무대 조명 시뮬레이터 (데모)</title>
+<link rel="stylesheet" href="style.css?v=96e3e77">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+    "@huggingface/transformers": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1/dist/transformers.min.js"
+  },
+  "integrity": {
+    "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js": "sha384-GY5FqjttLCFRt/McQbyaVdCk2O1IQtOeX8Py6NfD89BIAsIyJFRl4UgSXrk2vXAk",
+    "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js": "sha384-aJoe4qqS/DgF2jh9njAuvA6QIveJYoCuYOfYjdFY8P3eawzmc9bEQ40jq2TvOyuP",
+    "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/lines/LineSegments2.js": "sha384-nm+9Od/cYIb15jGaA1U2Geoo18K/i9fF2fZ4KbI2rZydtfYxqwtWRlbvdVfiECU5",
+    "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/lines/LineSegmentsGeometry.js": "sha384-2bbjHgEUXo9c3VW3OaZV638VYLXKhlNhNStU2D1Jm77zamWSQVYZak2p/Z0bZrmh",
+    "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/lines/LineMaterial.js": "sha384-bLpiIpNrFJ+EMb4Upzkap/Bc9Ul2wLoUMEfFm0PmZfyywMUYUsc5X98AuAYwwjq1",
+    "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1/dist/transformers.min.js": "sha384-QwHnpkx1btO5fQv6OfX5ngSdprWjma73RgkMqcFIEXqfEvgo1hnYk3K/ss3kPZ2W",
+    "https://cdn.jsdelivr.net/npm/screenfull@6.0.2/index.js": "sha384-EKMEd0IdeETu9GGRB11UiL4h2UkGpi9TZjjroyWonqXcdDVZ2/59WCtoY2cMxzwl",
+    "https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/modular/sortable.esm.js": "sha384-T90miR+37F/3eWDkf/32e9hAjmBsoEvR4c1Cj25DEd72ltYZGS50dxx5hMxAK+jd",
+    "https://cdn.jsdelivr.net/npm/idb-keyval@6.2.1/dist/index.js": "sha384-BbbWu5ZR65RHmvyamuQpNjVxfPXx6NxFRWCQfX9ZKijUeDIMPuMp7NHm8gAJLIn6"
+  }
+}
+</script>
+</head>
+<body>
+<!-- 아이콘: Lucide v0.460.0 (ISC, https://lucide.dev) — 페이지 안에 넣어 외부 요청 없음 -->
+<svg class="sprite" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" /> <circle cx="12" cy="13" r="3" /></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <polyline points="7 10 12 15 17 10" /> <line x1="12" x2="12" y1="15" y2="3" /></symbol>
+<symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol>
+<symbol id="i-library-big" viewBox="0 0 24 24"><rect width="8" height="18" x="3" y="3" rx="1" /> <path d="M7 3v18" /> <path d="M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z" /></symbol>
+<symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3" /> <path d="M21 8V5a2 2 0 0 0-2-2h-3" /> <path d="M3 16v3a2 2 0 0 0 2 2h3" /> <path d="M16 21h3a2 2 0 0 0 2-2v-3" /></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><line x1="4" x2="20" y1="12" y2="12" /> <line x1="4" x2="20" y1="6" y2="6" /> <line x1="4" x2="20" y1="18" y2="18" /></symbol>
+<symbol id="i-redo-2" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5" /> <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13" /></symbol>
+<symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /></symbol>
+<symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /> <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /> <path d="M7 3v4a1 1 0 0 0 1 1h7" /></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M3 6h18" /> <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /> <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /> <line x1="10" x2="10" y1="11" y2="17" /> <line x1="14" x2="14" y1="11" y2="17" /></symbol>
+<symbol id="i-undo-2" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5" /> <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" /></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <polyline points="17 8 12 3 7 8" /> <line x1="12" x2="12" y1="3" y2="15" /></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+</svg>
+<div id="app">
+  <aside id="side">
+    <header id="topbar">
+      <h1>무대 조명 시뮬레이터 <span class="demo-badge">데모</span></h1>
+      <div class="tb-grid">
+        <span class="tb-label">장면</span>
+        <button id="btnSave" class="tb" title="장면을 파일로 저장 (JSON)"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><span>저장</span></button>
+        <button id="btnLoad" class="tb" title="저장한 장면 파일 열기"><svg class="ic" aria-hidden="true"><use href="#i-folder-open"/></svg><span>열기</span></button>
+        <button id="btnShot" class="tb" title="지금 화면을 PNG로 저장"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span>캡처</span></button>
+        <span class="tb-label">편집 <span id="histInfo"></span></span>
+        <button id="btnUndo" class="tb" title="되돌리기 (⌘Z / Ctrl+Z)" disabled><svg class="ic" aria-hidden="true"><use href="#i-undo-2"/></svg><span>되돌리기</span></button>
+        <button id="btnRedo" class="tb" title="다시 실행 (⇧⌘Z / Ctrl+Y)" disabled><svg class="ic" aria-hidden="true"><use href="#i-redo-2"/></svg><span>다시 실행</span></button>
+        <button id="btnReset" class="tb danger" title="장면·설정을 처음 상태로"><svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg><span>전체 초기화</span></button>
+        <span class="tb-label">프리셋</span>
+        <button id="lpVenue" class="tb" title="대학교별 극장의 무대와 조명 프리셋 불러오기"><svg class="ic" aria-hidden="true"><use href="#i-library-big"/></svg><span>불러오기</span></button>
+        <button id="lpExport" class="tb" title="내 조명 프리셋을 파일로 내보내기"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>내보내기</span></button>
+        <label class="tb btn" title="내보낸 프리셋 파일 가져오기"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg><span>가져오기</span><input type="file" id="lpImport" accept=".json,application/json" hidden></label>
+      </div>
+      <input type="file" id="fileLoad" accept=".json,application/json" hidden>
+    </header>
+
+    <details open>
+      <summary>② 무대 위 오브젝트</summary>
+      <div class="mut small">3D 화면에서 끌어서 옮기세요. 선택 후 <b>Q/E</b> 회전, <b>Delete</b> 삭제. 사진에서 만든 구조물도 클릭해서 지울 수 있어요.</div>
+      <div class="sub">대도구 <span id="propCount" class="mut"></span></div>
+      <div id="propList" class="chips"></div>
+      <div class="row gap wrap">
+        <button data-add="chair">＋ 의자</button>
+        <button data-add="long">＋ 긴 책상</button>
+        <button data-add="square">＋ 정사각 책상</button>
+      </div>
+      <div class="row gap wrap">
+        <button data-add="box" title="크기를 마음대로 정하는 사각형 오브젝트">＋ 사각 오브젝트</button>
+        <select id="boxTemplate" title="자주 쓰는 크기로 바로 추가">
+          <option value="">템플릿으로 추가…</option>
+          <option value="wall">가벽 (3 × 0.15 × 2.4m)</option>
+          <option value="backstage">백스테이지 벽 (10 × 0.2 × 4m)</option>
+          <option value="flat">세트 판넬 (1.2 × 0.1 × 2.4m)</option>
+          <option value="riser">덧마루/단상 (2 × 1 × 0.4m)</option>
+          <option value="column">기둥 (0.4 × 0.4 × 3m)</option>
+          <option value="block">큐브 (0.5 × 0.5 × 0.5m)</option>
+        </select>
+      </div>
+      <div id="propEdit" class="ctl disabled">
+        <div id="propName" class="sel">선택된 오브젝트 없음</div>
+        <label>회전 <input type="range" id="propRot" min="-180" max="180" step="1" value="0"><output></output></label>
+        <div id="boxEdit" hidden>
+          <label>폭 (m) <input type="range" id="boxW" min="0.05" max="20" step="0.05"><output></output></label>
+          <label>깊이 (m) <input type="range" id="boxD" min="0.05" max="20" step="0.05"><output></output></label>
+          <label>높이 (m) <input type="range" id="boxH" min="0.05" max="10" step="0.05"><output></output></label>
+          <label>바닥에서 띄움 <input type="range" id="boxY" min="0" max="8" step="0.05"><output></output></label>
+          <label>색상 <input type="color" id="boxColor" value="#8a93a6"></label>
+          <label>이름 <input type="text" id="boxName" maxlength="20" placeholder="예: 가벽, 백스테이지"></label>
+        </div>
+        <div class="row gap">
+          <button id="propRotL">⟲ 15°</button><button id="propRotR">⟳ 15°</button>
+          <button id="propDup">복제</button>
+          <button id="propDel" class="danger">🗑 삭제</button>
+        </div>
+      </div>
+      <div class="row gap wrap">
+        <label class="chk"><input type="checkbox" id="snap" checked> 🧲 칸 자석</label>
+        <select id="snapCell" title="자석 칸 크기">
+          <option value="0.25">25cm 칸</option>
+          <option value="0.5" selected>50cm 칸</option>
+          <option value="1">1m 칸</option>
+        </select>
+        <button id="alignCenter" title="무대 사진·바텐·조명·대도구를 무대 정중앙(흰 X) 기준으로 정렬">⊕ 무대 중심 정렬</button>
+        <button id="propReset" title="의자 13 · 긴 책상 2 · 정사각 책상 2로 다시 만들기">기본 구성으로 다시 만들기</button>
+      </div>
+      <div class="sub">사진에서 만든 구조물 <span id="partCount" class="mut"></span></div>
+      <div id="partList" class="chips"><span class="mut small">무대 사진을 변환하면 여기 표시돼요</span></div>
+      <div class="row gap wrap">
+        <button id="partDel" class="danger" disabled>🗑 선택한 구조물 삭제</button>
+        <button id="partRestore" disabled>삭제한 구조물 모두 다시 만들기</button>
+      </div>
+      <div id="partEdit" class="ctl" hidden>
+        <div id="partName" class="sel"></div>
+        <label>폭 (좌우) <input type="range" id="pW" min="0.05" max="30" step="0.05"><output></output></label>
+        <label id="pDRow">깊이 (앞뒤) <input type="range" id="pD" min="0.02" max="20" step="0.01"><output></output></label>
+        <label id="pHRow">높이 <input type="range" id="pH" min="0.05" max="12" step="0.05"><output></output></label>
+        <label id="pYRow">바닥에서 띄움 <input type="range" id="pY" min="0" max="8" step="0.05"><output></output></label>
+        <label>좌우 위치 <input type="range" id="pX" min="-15" max="15" step="0.05"><output></output></label>
+        <label>앞뒤 위치 <input type="range" id="pZ" min="-15" max="15" step="0.05"><output></output></label>
+        <label>색상 <input type="color" id="pColor"></label>
+        <label class="chk" id="pSyncRow"><input type="checkbox" id="pSync" checked> 무대 크기(바텐·자석 칸·이동 범위)도 바닥에 맞춤</label>
+        <div class="row gap wrap">
+          <button id="pReset" title="사진/템플릿에서 처음 만들어진 크기·위치·색으로">↺ 원래대로</button>
+          <button id="pResetAll" title="이 무대의 모든 구조물 수정 취소">모든 구조물 원래대로</button>
+        </div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>④ 조명 <span id="rigSummary" class="mut small">(바텐 4줄 × 10개)</span></summary>
+      <div class="mut small">조명을 클릭(3D 화면에서도 가능)해서 고르세요. <b>Shift/⌘+클릭</b>으로 여러 개 선택.</div>
+      <div id="lightGrid"></div>
+      <div class="row gap wrap">
+        <button data-sel="all">전체 선택</button>
+        <button data-sel="none">선택 해제</button>
+        <button id="presetDefault" class="primary" title="40개 전부 켜고 바로 아래(직각)로 비춤">💡 기본 조명</button>
+        <button id="presetWarm">웜화이트 워시</button>
+        <button id="presetRainbow">컬러 데모</button>
+        <button id="presetOff">전체 끄기</button>
+      </div>
+      <div class="sub">조명 프리셋 <span class="mut small">(지금 조명 상태를 이름 붙여 저장 · ⠿를 끌어서 순서 바꾸기)</span></div>
+      <div class="row gap">
+        <input type="text" id="lpName" maxlength="40" placeholder="프리셋 이름 (예: 1막 오프닝)" class="grow">
+        <button id="lpSave">프리셋 저장</button>
+      </div>
+      <label class="fade">불러올 때 전환 시간 <input type="range" id="lpFade" min="0" max="5" step="0.1" value="1"><output></output></label>
+      <div id="lpList" class="preset-list"></div>
+      <div id="lightEdit" class="ctl disabled">
+        <div id="lightName" class="sel">선택된 조명 없음</div>
+        <label class="chk"><input type="checkbox" id="lOn"> 켜기</label>
+        <label>색상 <input type="color" id="lColor" value="#ffd9a8"></label>
+        <div id="swatches" class="swatches"></div>
+        <label>밝기 <input type="range" id="lInt" min="0" max="100" step="1" value="60"><output></output></label>
+        <label>팬 (좌우) <input type="range" id="lPan" min="-180" max="180" step="1" value="0"><output></output></label>
+        <label>틸트 (0=바로 아래) <input type="range" id="lTilt" min="0" max="180" step="1" value="20"><output></output></label>
+        <label>빔 각도 <input type="range" id="lAngle" min="4" max="70" step="1" value="30"><output></output></label>
+        <label>가장자리 부드러움 <input type="range" id="lSoft" min="0" max="1" step="0.01" value="0.4"><output></output></label>
+        <button id="aimBtn" class="wide">🎯 무대 위 지점을 클릭해서 조준</button>
+      </div>
+      <div class="ctl">
+        <div class="sub">바텐 구성 <span id="rigTotal" class="mut small"></span></div>
+        <div class="row gap rigrow">
+          <span>바텐 수</span>
+          <button id="bMinus" title="맨 뒤 바텐 빼기">−</button>
+          <input type="number" id="bCount" min="1" max="8" step="1" inputmode="numeric" class="cnt">
+          <button id="bPlus" title="맨 뒤에 바텐 추가">＋</button>
+          <button id="rigReset" title="바텐 4줄 × 조명 10개로">기본(4×10)</button>
+        </div>
+        <div id="battenHeights"></div>
+      </div>
+    </details>
+
+    <details>
+      <summary>⑤ 무대 · 보기 설정</summary>
+      <div class="ctl">
+        <label>무대 폭(m) <input type="range" id="stW" min="6" max="24" step="0.5" value="12"><output></output></label>
+        <label>무대 깊이(m) <input type="range" id="stD" min="4" max="16" step="0.5" value="8"><output></output></label>
+        <label>무대 높이(m) <input type="range" id="stH" min="0" max="2" step="0.05" value="0.9"><output></output></label>
+        <label>뒷벽 높이(m) <input type="range" id="stWall" min="2" max="15" step="0.1" value="9"><output></output></label>
+        <label>객석 작업등 <input type="range" id="house" min="0" max="1" step="0.01" value="0.08"><output></output></label>
+        <label>빔(연무) 농도 <input type="range" id="haze" min="0" max="1" step="0.01" value="0.35"><output></output></label>
+        <label>노출 <input type="range" id="expo" min="0.2" max="3" step="0.01" value="1"><output></output></label>
+        <label>외곽선 두께 <input type="range" id="lineW" min="0" max="4" step="0.1" value="1.6"><output></output></label>
+        <label class="chk"><input type="checkbox" id="showFloor" checked> 가상 무대 바닥 보이기</label>
+        <label class="chk"><input type="checkbox" id="shadows"> 그림자 (켜진 조명 중 밝은 8개)</label>
+      </div>
+    </details>
+  </aside>
+
+  <main id="view">
+    <div id="viewBtns">
+      <button id="btnFull" title="전체화면 (주소창·탭 막대 숨기기)"><svg class="ic" aria-hidden="true"><use href="#i-maximize"/></svg><span>전체화면</span></button>
+      <span class="sep"></span>
+      <button data-view="house">객석 시점</button>
+      <button data-view="front">정면</button>
+      <button data-view="top">위에서</button>
+      <button data-view="side">옆에서</button>
+    </div>
+    <div id="hint"></div>
+    <div id="toolbar">
+      <button id="tbPanel" title="패널 접기/펴기"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      <span class="sep"></span>
+      <button id="tbPen" title="펜 모드: 애플펜슬=편집, 손가락=화면 이동"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg><span>펜 모드</span></button>
+      <span class="sep"></span>
+      <button id="tbUndo" title="되돌리기"><svg class="ic" aria-hidden="true"><use href="#i-undo-2"/></svg></button>
+      <button id="tbRedo" title="다시 실행"><svg class="ic" aria-hidden="true"><use href="#i-redo-2"/></svg></button>
+      <span class="sep"></span>
+      <button id="tbRotL" title="선택한 것 15° 왼쪽"><svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg></button>
+      <button id="tbRotR" title="선택한 것 15° 오른쪽"><svg class="ic" aria-hidden="true"><use href="#i-rotate-cw"/></svg></button>
+      <button id="tbDel" class="danger" title="선택한 것 삭제"><svg class="ic" aria-hidden="true"><use href="#i-trash-2"/></svg></button>
+      <button id="tbDone" title="테이프 도구 끝내기" hidden><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>그리기 끝</span></button>
+    </div>
+    <div id="penHelp" hidden>
+      <b>✏️ 펜 모드</b> 펜: 선택·끌기·테이프 · 한 손가락: 화면 회전 · 두 손가락: 확대·이동<br>
+      두 손가락 탭: <b>되돌리기</b> · 세 손가락 탭: <b>다시 실행</b> · 선택 후 두 손가락 비틀기: <b>회전</b> · 네 손가락 탭: <b>패널 접기</b>
+    </div>
+    <div id="toast"></div>
+  </main>
+</div>
+
+<div id="venueModal" class="modal" hidden>
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2>🏫 대학교별 극장 프리셋</h2>
+      <button id="venueClose" title="닫기 (Esc)">✕</button>
+    </div>
+    <div class="mut small">극장을 고르면 그 극장 무대가 열리고, 그 극장의 조명 프리셋이 목록에 들어와요. 같은 이름의 내 프리셋은 덮어쓰지 않아요.</div>
+    <div id="venueList"></div>
+  </div>
+</div>
+
+<div id="a2hs" class="a2hs" hidden>
+  <div>
+    <h3>📱 홈 화면에 추가해서 전체화면으로 쓰기</h3>
+    <div class="mut small">이 기기 브라우저는 버튼으로 전체화면을 켤 수 없어요(아이폰 등). 대신 홈 화면 아이콘으로 열면 주소창 없이 꽉 찬 화면이 돼요.</div>
+    <ol>
+      <li>Safari 아래(또는 위) <b>공유 버튼 ⬆︎</b>을 누르기</li>
+      <li><b>홈 화면에 추가</b>를 누르기</li>
+      <li>홈 화면의 <b>무대조명</b> 아이콘으로 열기</li>
+    </ol>
+    <div class="mut small">홈 화면에서 연 앱은 브라우저와 저장 공간이 따로라, 브라우저에서 하던 장면은 💾 저장 → 📂 열기로 옮겨 주세요.</div>
+    <div class="row gap" style="margin-top:10px"><button id="a2hsClose">확인</button></div>
+  </div>
+</div>
+<script type="module" src="app.js?v=96e3e77"></script>
+</body>
+</html>
