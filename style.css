@@ -17,6 +17,11 @@
   --raise-sm: 3px 3px 7px var(--sh-d), -3px -3px 7px var(--sh-l);
   --press: inset 3px 3px 6px var(--sh-d), inset -3px -3px 6px var(--sh-l);
   --r: 14px; --r-sm: 10px;
+  /* 애플식 스프링 (WWDC 'Designing Fluid Interfaces'): 감쇠비 1.0(튀지 않음) · 응답 0.35초를 CSS linear()로 그린 곡선.
+     CSS 트랜지션은 중간에 다시 눌러도 '지금 보이는 값'에서 이어서 움직임 → 끊기지 않음 */
+  --spring: linear(0, 0.075, 0.227, 0.390, 0.536, 0.656, 0.750, 0.821, 0.873, 0.911, 0.938, 0.957, 0.971, 0.980, 0.986, 0.991, 0.994, 0.996, 0.997, 0.998, 1);
+  --spring-t: .5s;
+  interpolate-size: allow-keywords;   /* 섹션 접기·펴기를 auto 높이까지 부드럽게 (지원 브라우저만) */
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--base); color: var(--fg); overscroll-behavior: none;
@@ -55,12 +60,16 @@ summary { cursor: pointer; font-weight: 700; font-size: 14.5px; padding: 12px 0 
 summary::-webkit-details-marker { display: none; }
 summary::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid var(--mut); border-bottom: 2px solid var(--mut); transform: rotate(-45deg); transition: transform .2s; }
 details[open] > summary::after { transform: rotate(45deg); }
+summary::after { transition: transform var(--spring-t) var(--spring); }
+details::details-content { block-size: 0; overflow: clip; opacity: 0;
+  transition: block-size var(--spring-t) var(--spring), opacity .25s ease, content-visibility var(--spring-t) allow-discrete; }
+details[open]::details-content { block-size: auto; opacity: 1; }
 
 /* ───────── 버튼: 튀어나옴 → 누르면 들어감 → 켜짐(파랑) → 비활성(평평) */
 button, .btn { background: var(--base); color: var(--fg); border: 0; border-radius: var(--r-sm); padding: 8px 12px; font: inherit; font-weight: 600;
-  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-shadow: var(--raise-sm); transition: box-shadow .15s, transform .1s, color .15s; }
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-shadow: var(--raise-sm); transition: box-shadow .15s, transform var(--spring-t) var(--spring), color .15s, background-color .2s; }
 button:hover:not(:disabled), .btn:hover { box-shadow: 4px 4px 10px var(--sh-d), -4px -4px 10px var(--sh-l); color: #000; }
-button:active:not(:disabled), .btn:active { box-shadow: var(--press); transform: translateY(1px); }
+button:active:not(:disabled), .btn:active { box-shadow: var(--press); transform: scale(.96); transition-duration: .15s, 80ms; transition-timing-function: ease-out; }
 button.on, .tools button.on, #btnFull.on { box-shadow: var(--press); color: var(--acc); background: var(--acc-soft); }
 button:disabled { box-shadow: none; opacity: .45; cursor: default; }
 button.danger { color: var(--danger); }
@@ -83,15 +92,20 @@ input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4
 input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: var(--base); box-shadow: inset 2px 2px 4px var(--sh-d), inset -2px -2px 4px var(--sh-l); }
 input[type=range]::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--acc); }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -5px; border-radius: 50%; background: var(--base); border: 2px solid var(--acc); box-shadow: 2px 2px 5px var(--sh-d), -2px -2px 5px var(--sh-l); }
+input[type=range]::-webkit-slider-thumb { transition: transform var(--spring-t) var(--spring); }
+input[type=range]:active::-webkit-slider-thumb { transform: scale(1.25); transition-duration: 80ms; }
+input[type=range]:active::-moz-range-thumb { transform: scale(1.25); }
 input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--base); border: 2px solid var(--acc); box-shadow: 2px 2px 5px var(--sh-d), -2px -2px 5px var(--sh-l); }
 
 /* 체크박스 = 토글 스위치 */
 input[type=checkbox] { -webkit-appearance: none; appearance: none; flex: none; width: 40px; height: 22px; border-radius: 11px; margin: 0; position: relative; cursor: pointer;
-  background: var(--base); box-shadow: var(--press); transition: background .2s; }
+  background: var(--base); box-shadow: var(--press); transition: background-color .25s ease; }
 input[type=checkbox]::before { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--base);
-  box-shadow: 2px 2px 4px var(--sh-d), -1px -1px 3px var(--sh-l); transition: transform .2s; }
+  box-shadow: 2px 2px 4px var(--sh-d), -1px -1px 3px var(--sh-l); transition: transform var(--spring-t) var(--spring), width var(--spring-t) var(--spring); }
 input[type=checkbox]:checked { background: var(--acc); box-shadow: inset 2px 2px 4px rgba(0,0,0,.25); }
 input[type=checkbox]:checked::before { transform: translateX(18px); background: #fff; }
+input[type=checkbox]:active::before { width: 21px; }
+input[type=checkbox]:checked:active::before { transform: translateX(13px); }
 
 /* ───────── 공통 배치 */
 .small { font-size: 12px; } .mut { color: var(--mut); }
@@ -111,7 +125,7 @@ label.chk { display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .numwrap input.num { width: 100%; min-width: 0; text-align: right; padding: 5px 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .numwrap small { color: var(--mut); font-size: 11px; flex: none; }
 .bar { height: 6px; background: var(--base); border-radius: 3px; overflow: hidden; margin: 8px 0; box-shadow: inset 1px 1px 3px var(--sh-d), inset -1px -1px 3px var(--sh-l); }
-.bar > div { height: 100%; width: 0; background: var(--acc); transition: width .2s; }
+.bar > div { height: 100%; width: 0; background: var(--acc); transition: width var(--spring-t) var(--spring); }
 
 /* ① 무대 사진 */
 .scanbox { display: flex; gap: 12px; align-items: flex-start; }
@@ -137,6 +151,9 @@ label.chk { display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .batten .bname:hover { color: var(--fg); }
 .lchip { height: 26px; border-radius: 8px; cursor: pointer; font-size: 10px; display: flex; align-items: center; justify-content: center; color: rgba(0,0,0,.6);
   font-weight: 700; box-shadow: 2px 2px 4px var(--sh-d), -2px -2px 4px var(--sh-l); }
+.lchip, .swatches span, .stage-card, .preset-item { transition: transform var(--spring-t) var(--spring), box-shadow .2s, background-color .2s; }
+.lchip:active, .swatches span:active { transform: scale(.9); transition-duration: 80ms; }
+.stage-card:active { transform: scale(.97); transition-duration: 80ms; }
 .lchip.off { background: var(--base) !important; color: var(--mut); box-shadow: var(--press); }
 .lchip.sel { outline: 2px solid var(--acc); outline-offset: 1px; }
 .swatches { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px 112px; }
@@ -173,6 +190,10 @@ input.cnt { width: 58px; text-align: center; }
 /* ───────── 창 (무대 목록 · 극장 프리셋 · 홈 화면 안내) */
 .modal, .a2hs { position: fixed; inset: 0; background: rgba(28,32,40,.45); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
 .a2hs { z-index: 30; }
+.modal:not([hidden]), .a2hs:not([hidden]) { animation: scrim-in .25s ease both; }
+.modal:not([hidden]) .modal-box, .a2hs:not([hidden]) > div { animation: sheet-in var(--spring-t) var(--spring) both; }
+@keyframes scrim-in { from { opacity: 0; backdrop-filter: blur(0); } }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(14px) scale(.95); filter: blur(6px); } }
 .modal-box, .a2hs > div { background: var(--base); border-radius: 20px; box-shadow: 0 24px 60px rgba(0,0,0,.35); width: min(920px, 100%); max-height: 86vh; overflow: auto; padding: 18px 20px 22px; }
 .a2hs > div { max-width: 420px; line-height: 1.6; }
 .a2hs h3 { margin: 0 0 8px; font-size: 16px; }
@@ -204,8 +225,9 @@ body.pen-mode #toolbar .sep { display: none; }
   box-shadow: 0 6px 16px rgba(0,0,0,.35); }
 #hint:empty { display: none; }
 #toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: var(--acc); color: #fff; padding: 9px 16px; border-radius: 999px; font-weight: 600;
-  box-shadow: 0 8px 24px rgba(0,0,0,.35); opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 5; }
-#toast.show { opacity: 1; }
+  box-shadow: 0 8px 24px rgba(0,0,0,.35); opacity: 0; pointer-events: none; z-index: 5;
+  transform: translateX(-50%) translateY(-14px) scale(.94); transition: opacity .25s ease, transform var(--spring-t) var(--spring); }
+#toast.show { opacity: 1; transform: translateX(-50%); }
 #penHelp { position: absolute; left: 12px; right: 12px; bottom: 70px; background: rgba(230,233,239,.94); backdrop-filter: blur(10px);
   color: var(--fg); font-size: 12px; line-height: 1.6; padding: 8px 12px; border-radius: 14px; pointer-events: none; transition: opacity .6s; box-shadow: 0 10px 28px rgba(0,0,0,.4); z-index: 2; }
 #penHelp.fade { opacity: 0; }
@@ -240,6 +262,8 @@ button, .btn, summary, .lchip, .chips button, .swatches span, select, label { to
   input[type=checkbox] { width: 48px; height: 28px; border-radius: 14px; }
   input[type=checkbox]::before { width: 22px; height: 22px; }
   input[type=checkbox]:checked::before { transform: translateX(20px); }
+  input[type=checkbox]:active::before { width: 27px; }
+  input[type=checkbox]:checked:active::before { transform: translateX(15px); }
   /* iOS는 16px보다 작은 입력칸에 초점이 가면 화면을 확대해 버림 */
   input[type=text], input[type=number], input.num, select { font-size: 16px !important; }
   .ctl label, label.fade, #boxEdit label { grid-template-columns: 96px 1fr 92px; margin: 10px 0; }
@@ -260,3 +284,9 @@ button, .btn, summary, .lchip, .chips button, .swatches span, select, label { to
   body.panel-hidden #view { flex: 1; }
 }
 @media (max-width: 1000px) and (orientation: landscape) { #side { width: 350px; } }
+
+/* 손쉬운 사용 → 동작 줄이기: 움직임 대신 짧은 색·투명도 변화만 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::details-content { animation: none !important; transition-property: opacity, background-color, box-shadow, color !important; transition-duration: .15s !important; }
+  button:active, .btn:active, .lchip:active, .swatches span:active, .stage-card:active, input[type=range]:active::-webkit-slider-thumb { transform: none !important; }
+}
